@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_PATH="${HOME}/.local/bin/pinch-shortcut.py"
 SERVICE_NAME="pinch-shortcut.service"
 SERVICE_PATH="${HOME}/.config/systemd/user/${SERVICE_NAME}"
-UDEV_RULE_PATH="/etc/udev/rules.d/99-pinch-shortcut-input.rules"
+UDEV_RULE_PATH="/etc/udev/rules.d/70-pinch-shortcut-input.rules"
 MODULES_LOAD_PATH="/etc/modules-load.d/pinch-shortcut.conf"
 
 info()  { printf "\033[1;34m==>\033[0m %s\n" "$*"; }
