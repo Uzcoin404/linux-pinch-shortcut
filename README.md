@@ -29,9 +29,9 @@ Run the following one-liner to install the script:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Uzcoin404/linux-pinch-shortcut/main/install.sh | bash
 ```
-Log out and back in after installation
+Log out and back in after installation if prompted.
 
-**Why `sudo` is needed:** The installer loads `uinput`, adds you to the `uinput` group, and writes a udev rule so the script can create a virtual touchpad as your user instead of `root` (which lets user-session apps inject synthetic input), while also setting up a `systemd --user` service.
+**Why `sudo` is needed:** The installer configures `uinput` to load at boot, and writes udev rules that grant the active session access to keyboard and mouse devices, plus `/dev/uinput` so the script can create a virtual touchpad as your user instead of `root`. It also sets up a `systemd --user` service.
 
 You can inspect install.sh before running it.
 
@@ -54,6 +54,4 @@ Run the following command to uninstall the script:
 curl -fsSL https://raw.githubusercontent.com/Uzcoin404/linux-pinch-shortcut/main/uninstall.sh | bash
 ```
 
-**What it removes:** The uninstaller stops and disables the `systemd --user` service, deletes the service file and script, and removes the udev rule with `sudo`.
-
-**Note that it leaves your uinput group membership intact.** You can remove it with `sudo gpasswd -d $USER uinput` if you don't use other input remapping tools that require it.
+**What it removes:** The uninstaller stops and disables the `systemd --user` service, deletes the service file and script, and removes the udev rules and boot-time `uinput` configuration with `sudo`.

@@ -4,7 +4,8 @@ set -euo pipefail
 SCRIPT_PATH="${HOME}/.local/bin/pinch-shortcut.py"
 SERVICE_NAME="pinch-shortcut.service"
 SERVICE_PATH="${HOME}/.config/systemd/user/${SERVICE_NAME}"
-UDEV_RULE_PATH="/etc/udev/rules.d/99-pinch-shortcut-uinput.rules"
+UDEV_RULE_PATH="/etc/udev/rules.d/99-pinch-shortcut-input.rules"
+MODULES_LOAD_PATH="/etc/modules-load.d/pinch-shortcut.conf"
 
 info()  { printf "\033[1;34m==>\033[0m %s\n" "$*"; }
 warn()  { printf "\033[1;33m[warn]\033[0m %s\n" "$*"; }
@@ -33,10 +34,13 @@ if [[ -f "${UDEV_RULE_PATH}" ]]; then
   info "Removing udev rule..."
   sudo rm -f "${UDEV_RULE_PATH}"
   sudo udevadm control --reload-rules
-  sudo udevadm trigger /dev/uinput 2>/dev/null || true
+  sudo udevadm trigger --subsystem-match=input
+  sudo udevadm trigger --sysname-match=uinput
+fi
+
+if [[ -f "${MODULES_LOAD_PATH}" ]]; then
+  info "Removing boot-time uinput configuration..."
+  sudo rm -f "${MODULES_LOAD_PATH}"
 fi
 
 info "Uninstall complete."
-if id -nG "${USER}" | grep -qw "uinput"; then
-  info "Note: '${USER}' is still in the 'uinput' group. To remove it: sudo gpasswd -d ${USER} uinput"
-fi
