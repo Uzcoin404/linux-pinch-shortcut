@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_RAW_URL="${REPO_URL:-https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/main}"
+BIN_DIR="${HOME}/.local/bin"
+SCRIPT_PATH="${BIN_DIR}/pinch-shortcut.py"
+SYSTEMD_DIR="${HOME}/.config/systemd/user"
+SERVICE_PATH="${SYSTEMD_DIR}/pinch-shortcut.service"
+UDEV_RULE_PATH="/etc/udev/rules.d/99-pinch-shortcut-uinput.rules"
+
+info()  { printf "\033[1;34m==>\033[0m %s\n" "$*"; }
+warn()  { printf "\033[1;33m[warn]\033[0m %s\n" "$*"; }
+error() { printf "\033[1;31m[error]\033[0m %s\n" "$*" >&2; exit 1; }
+
+if [[ "${EUID}" -eq 0 ]]; then
+  error "Run as your normal user, not root (sudo is used where needed)"
+fi
+
+if [[ "${XDG_SESSION_TYPE:-}" != "wayland" ]]; then
+  warn "XDG_SESSION_TYPE is '${XDG_SESSION_TYPE:-unset}'. This script is intended for Wayland sessions."
+fi
+
+if ! python3 -c "import evdev" 2>/dev/null; then
+  error "Python 'evdev' module is not available. Install python3 and evdev first (see Prerequisites), then re-run."
+fi
+
+info "Configuring /dev/uinput access..."
+sudo modprobe uinput 2>/dev/null || true
+
+if ! getent group uinput >/dev/null 2>&1; then
+  sudo groupadd --system uinput
+fi
+
+if ! id -nG "${USER}" | grep -qw "uinput"; then
+  sudo usermod -aG uinput "${USER}"
+fi
+
+if [[ ! -f "${UDEV_RULE_PATH}" ]]; then
+  echo 'KERNEL=="uinput", MODE="0660", GROUP="uinput", TAG+="uaccess"' | sudo tee "${UDEV_RULE_PATH}" >/dev/null
+  sudo udevadm control --reload-rules
+  sudo udevadm trigger /dev/uinput 2>/dev/null || true
+fi
+
+info "Downloading script..."
+mkdir -p "${BIN_DIR}"
+curl -fsSL "${REPO_RAW_URL}/pinch-shortcut.py" -o "${SCRIPT_PATH}"
+chmod +x "${SCRIPT_PATH}"
+
+info "Configuring systemd user service..."
+mkdir -p "${SYSTEMD_DIR}"
+cat > "${SERVICE_PATH}" <<EOF
+[Unit]
+Description=Alt + Mouse Wheel synthetic pinch gesture daemon
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/env python3 ${SCRIPT_PATH}
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
+EOF
+
+systemctl --user daemon-reload
+systemctl --user enable pinch-shortcut.service
+
+if [[ -w /dev/uinput ]] || sg uinput -c "test -w /dev/uinput" 2>/dev/null; then
+  systemctl --user restart pinch-shortcut.service || true
+fi
+
+info "Installation complete."
+info "You can now Alt + Mouse Wheel to simulate pinch behavior in apps
+warn "You may need to log out and log back in (or reboot) for group changes to take effect."
