@@ -7,7 +7,6 @@ import time
 
 import evdev
 from evdev import UInput, AbsInfo, ecodes as e
-import math
 
 # ---------------- tunables ----------------
 NOTCH_SCALE  = 0.12          # scale change per wheel notch (linear, same both ways)

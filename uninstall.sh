@@ -6,22 +6,25 @@ SERVICE_NAME="pinch-shortcut.service"
 SERVICE_PATH="${HOME}/.config/systemd/user/${SERVICE_NAME}"
 UDEV_RULE_PATH="/etc/udev/rules.d/99-pinch-shortcut-uinput.rules"
 
-info() { printf "\033[1;34m==>\033[0m %s\n" "$*"; }
-warn() { printf "\033[1;33m[warn]\033[0m %s\n" "$*"; }
+info()  { printf "\033[1;34m==>\033[0m %s\n" "$*"; }
+warn()  { printf "\033[1;33m[warn]\033[0m %s\n" "$*"; }
+error() { printf "\033[1;31m[error]\033[0m %s\n" "$*" >&2; exit 1; }
 
 if [[ "${EUID}" -eq 0 ]]; then
-  warn "Running as root; user-level ~/.local and ~/.config paths will target /root unless run as your normal user."
+  error "Run as your normal user, not root (sudo will be prompted when removing the udev rule)."
 fi
 
 info "Stopping and disabling systemd user service..."
-if systemctl --user is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
-  systemctl --user stop "${SERVICE_NAME}"
+if systemctl --user show-environment >/dev/null 2>&1; then
+  systemctl --user stop "${SERVICE_NAME}" 2>/dev/null || true
+  systemctl --user disable "${SERVICE_NAME}" 2>/dev/null || true
+  rm -f "${SERVICE_PATH}"
+  systemctl --user daemon-reload 2>/dev/null || true
+  systemctl --user reset-failed "${SERVICE_NAME}" 2>/dev/null || true
+else
+  warn "No active systemd --user session detected; removing unit file directly."
+  rm -f "${SERVICE_PATH}"
 fi
-if systemctl --user is-enabled --quiet "${SERVICE_NAME}" 2>/dev/null; then
-  systemctl --user disable "${SERVICE_NAME}"
-fi
-rm -f "${SERVICE_PATH}"
-systemctl --user daemon-reload 2>/dev/null || true
 
 info "Removing script..."
 rm -f "${SCRIPT_PATH}"
@@ -34,3 +37,6 @@ if [[ -f "${UDEV_RULE_PATH}" ]]; then
 fi
 
 info "Uninstall complete."
+if id -nG "${USER}" | grep -qw "uinput"; then
+  info "Note: '${USER}' is still in the 'uinput' group. To remove it: sudo gpasswd -d ${USER} uinput"
+fi
